@@ -1,12 +1,13 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { deleteAlat, getAlat } from '@/services/alatService'
 import { getKategori } from '@/services/kategoriService'
 import { pesanGalat } from '@/utils/errors'
 import { opsiKondisi } from '@/utils/format'
+import { useConfirmStore } from '@/stores/confirm'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -20,6 +21,7 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const toast = useToastStore()
+const konfirmasi = useConfirmStore()
 
 const daftarAlat = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
@@ -89,7 +91,7 @@ function gantiHalaman(halaman) {
 }
 
 async function hapus(alat) {
-  if (!confirm(`Hapus alat "${alat.nama}"?`)) return
+  if (!(await konfirmasi.tanya(`Hapus alat "${alat.nama}"?`))) return
   try {
     const hasil = await deleteAlat(alat.id)
     toast.success(hasil.message)
@@ -149,7 +151,9 @@ onMounted(() => {
                 <code>{{ alat.kode }}</code>
               </td>
               <td>
-                <strong>{{ alat.nama }}</strong>
+                <RouterLink :to="`/alat/${alat.id}`"
+                  ><strong>{{ alat.nama }}</strong></RouterLink
+                >
                 <div class="text-muted">{{ alat.merek }}</div>
               </td>
               <td>{{ alat.kategori?.nama }}</td>

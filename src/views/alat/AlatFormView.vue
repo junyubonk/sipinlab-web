@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toast'
 import { createAlat, getAlatById, updateAlat } from '@/services/alatService'
 import { getKategori } from '@/services/kategoriService'
 import { galatValidasi, pesanGalat } from '@/utils/errors'
 import { opsiKondisi } from '@/utils/format'
+import { useConfirmStore } from '@/stores/confirm'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
@@ -16,7 +17,11 @@ const props = defineProps({ id: { type: String, default: null } })
 
 const router = useRouter()
 const toast = useToastStore()
+const konfirmasi = useConfirmStore()
 const modeUbah = computed(() => Boolean(props.id))
+const awal = ref('') // salinan isi formulir saat pertama dimuat
+const sudahDisimpan = ref(false)
+const adaPerubahan = computed(() => JSON.stringify(form) !== awal.value)
 
 const form = reactive({
   kategori_id: '',
@@ -53,6 +58,7 @@ async function simpan() {
     const payload = { ...form, jumlah_total: Number(form.jumlah_total) }
     const hasil = modeUbah.value ? await updateAlat(props.id, payload) : await createAlat(payload)
     toast.success(hasil.message)
+    sudahDisimpan.value = true
     router.push({ name: 'alat' })
   } catch (error) {
     // Galat 422 dari Laravel ditampilkan di bawah kolom masing-masing
@@ -62,6 +68,12 @@ async function simpan() {
     menyimpan.value = false
   }
 }
+
+onBeforeRouteLeave(() => {
+  if (adaPerubahan.value && !sudahDisimpan.value) {
+    return konfirmasi.tanya('Perubahan belum disimpan. Yakin ingin meninggalkan halaman ini?')
+  }
+})
 
 onMounted(async () => {
   try {
@@ -85,6 +97,8 @@ onMounted(async () => {
     }
   } catch (error) {
     galat.value = pesanGalat(error)
+  } finally {
+    awal.value = JSON.stringify(form)
   }
 })
 </script>

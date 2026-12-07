@@ -9,6 +9,7 @@ import {
   updateKategori,
 } from '@/services/kategoriService'
 import { galatValidasi, pesanGalat } from '@/utils/errors'
+import { useConfirmStore } from '@/stores/confirm'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -16,6 +17,7 @@ import AlertMessage from '@/components/base/AlertMessage.vue'
 
 const auth = useAuthStore()
 const toast = useToastStore()
+const konfirmasi = useConfirmStore()
 
 const daftar = ref([])
 const loading = ref(true)
@@ -65,7 +67,7 @@ async function simpan() {
 }
 
 async function hapus(k) {
-  if (!confirm(`Hapus kategori "${k.nama}"?`)) return
+  if (!(await konfirmasi.tanya(`Hapus kategori "${k.nama}"?`))) return
   try {
     const hasil = await deleteKategori(k.id)
     toast.success(hasil.message)
