@@ -43,7 +43,7 @@ async function keluar() {
         <strong>{{ auth.user?.name }}</strong>
         <StatusBadge v-if="auth.user" :value="auth.user.role" />
       </div>
-      <div class="avatar" aria-hidden="true">{{ auth.user?.name?.charAt(0) }}</div>
+      <div class="avatar" aria-hidden="true">{{ auth.inisial }}</div>
       <button class="logout" title="Keluar" @click="keluar">
         <AppIcon name="logout" />
         <span>Keluar</span>
