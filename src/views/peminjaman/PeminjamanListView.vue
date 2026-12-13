@@ -76,6 +76,36 @@ async function kembalikan(p) {
   }
 }
 
+function hariTerlambat(p) {
+  if (!p.terlambat) return '–'
+  const rencana = new Date(`${p.tanggal_kembali_rencana}T00:00:00`)
+  const hariIni = new Date()
+  hariIni.setHours(0, 0, 0, 0)
+  return Math.round((hariIni - rencana) / 86400000) + ' hari'
+}
+
+async function unduhCsv() {
+  try {
+    const hasil = await getPeminjaman({ status: filter.status, search: filter.search, per_page: 1000 })
+    const baris = [['Kode', 'Peminjam', 'NIM', 'Alat', 'Jumlah', 'Pinjam', 'Rencana kembali', 'Status']]
+    hasil.data.forEach((p) => baris.push([
+      p.kode, p.nama_peminjam, p.nim, p.alat?.nama, p.jumlah,
+      p.tanggal_pinjam, p.tanggal_kembali_rencana, p.terlambat ? 'terlambat' : p.status,
+    ]))
+    const csv = baris
+      .map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    a.download = `peminjaman-${filter.status || 'semua'}.csv`
+    a.click()
+  } catch (error) {
+    toast.error(pesanGalat(error))
+  }
+}
+
+const cetak = () => window.print()
+
 onMounted(muat)
 </script>
 
@@ -86,19 +116,23 @@ onMounted(muat)
         <h1>Peminjaman</h1>
         <p>Catat dan pantau peminjaman alat.</p>
       </div>
-      <BaseButton @click="router.push('/peminjaman/tambah')">
-        <AppIcon name="plus" :size="18" /> Catat Peminjaman
-      </BaseButton>
+      <div class="header-actions no-print">
+        <BaseButton variant="secondary" @click="cetak">Cetak</BaseButton>
+        <BaseButton variant="secondary" @click="unduhCsv">Unduh CSV</BaseButton>
+        <BaseButton @click="router.push('/peminjaman/tambah')">
+          <AppIcon name="plus" :size="18" /> Catat Peminjaman
+        </BaseButton>
+      </div>
     </div>
 
     <section class="card">
-      <div class="tabs" role="tablist">
+      <div class="tabs no-print" role="tablist">
         <button v-for="t in tabs" :key="t.value" role="tab" class="tab"
           :class="{ active: filter.status === t.value }" @click="pilihTab(t.value)">
           {{ t.label }}
         </button>
       </div>
-      <div class="toolbar">
+      <div class="toolbar no-print">
         <BaseInput v-model="filter.search" placeholder="Cari kode, nama peminjam, NIM, atau alat…" />
       </div>
       <AlertMessage :message="galat" />
@@ -108,7 +142,8 @@ onMounted(muat)
           <thead>
             <tr>
               <th>Kode</th><th>Peminjam</th><th>Alat</th><th>Tgl pinjam</th>
-              <th>Rencana kembali</th><th>Status</th><th class="text-right">Aksi</th>
+              <th>Rencana kembali</th><th>Terlambat</th><th>Status</th>
+              <th class="text-right no-print">Aksi</th>
             </tr>
           </thead>
           <tbody :class="{ memuat: loading }">
@@ -124,8 +159,9 @@ onMounted(muat)
                 {{ formatTanggal(p.tanggal_kembali_rencana) }}
                 <div v-if="p.tanggal_kembali" class="text-muted">Kembali {{ formatTanggal(p.tanggal_kembali) }}</div>
               </td>
+              <td>{{ hariTerlambat(p) }}</td>
               <td><StatusBadge :value="p.terlambat ? 'terlambat' : p.status" /></td>
-              <td>
+              <td class="no-print">
                 <div class="actions">
                   <BaseButton v-if="p.status === 'dipinjam'" variant="secondary" size="sm"
                     :loading="prosesId === p.id" @click="kembalikan(p)">
@@ -138,7 +174,7 @@ onMounted(muat)
         </table>
       </div>
       <EmptyState v-if="!loading && !galat && daftar.length === 0" message="Belum ada data peminjaman." />
-      <PaginationBar :meta="meta" @change="(h) => ((filter.page = h), muat())" />
+      <PaginationBar class="no-print" :meta="meta" @change="(h) => ((filter.page = h), muat())" />
     </section>
   </div>
 </template>
@@ -151,5 +187,14 @@ onMounted(muat)
 }
 .tab.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
 .memuat { opacity: 0.5; }
+.header-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 code { white-space: nowrap; font-size: var(--font-size-xs); background: var(--color-bg); padding: 2px 6px; border-radius: var(--radius-sm); }
+</style>
+
+<!-- Tanpa "scoped": dipakai saat mencetak (sidebar/topbar ada di komponen layout lain) -->
+<style>
+@media print {
+  .sidebar, .topbar, .no-print { display: none !important; }
+  body { background: #fff; }
+}
 </style>
